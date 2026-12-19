@@ -1,0 +1,2514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>拍照表格系统 - 图片嵌入Excel（扫码录入+自动跳转+全屏预览）</title>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js">
+    </script>
+    <style>
+        :root {
+            --primary: #2c6e49;
+            --primary-light: #4c956c;
+            --primary-dark: #1b4332;
+            --accent: #ff6b35;
+            --bg: #f5f5f0;
+            --card-bg: #ffffff;
+            --text: #2d3436;
+            --text-light: #636e72;
+            --border: #dcdde1;
+            --danger: #e74c3c;
+            --success: #27ae60;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --cell-min-height: 88px;
+            --toolbar-height: 62px;
+            --header-height: 56px;
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: var(--safe-bottom);
+            overflow-x: hidden;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--primary);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: var(--header-height);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        .app-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .app-header h1 .icon {
+            font-size: 22px;
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .header-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .header-btn:active {
+            background: rgba(255, 255, 255, 0.35);
+        }
+
+        .view {
+            display: none;
+            padding: 12px;
+            animation: fadeIn 0.25s ease;
+        }
+        .view.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .list-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            white-space: nowrap;
+            min-height: 44px;
+            justify-content: center;
+            letter-spacing: 0.3px;
+        }
+        .btn:active {
+            transform: scale(0.96);
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:active {
+            background: var(--primary-dark);
+        }
+        .btn-outline {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-outline:active {
+            background: #e8f5e9;
+        }
+        .btn-accent {
+            background: var(--accent);
+            color: white;
+        }
+        .btn-accent:active {
+            background: #e55a2b;
+        }
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        .btn-danger:active {
+            background: #c0392b;
+        }
+        .btn-sm {
+            padding: 7px 12px;
+            font-size: 12px;
+            min-height: 36px;
+            border-radius: 8px;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .table-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .table-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 16px;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .table-card:active {
+            transform: scale(0.98);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        }
+        .table-card.selected {
+            border-color: var(--primary);
+            background: #f0f7f2;
+        }
+        .table-card .checkbox {
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: white;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .table-card .checkbox.checked {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+        .table-card .card-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .table-card .card-name {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 4px;
+            word-break: break-all;
+        }
+        .table-card .card-meta {
+            font-size: 12px;
+            color: var(--text-light);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .table-card .card-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .icon-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 8px;
+            transition: background 0.2s;
+            line-height: 1;
+        }
+        .icon-btn:active {
+            background: #f0f0f0;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-light);
+        }
+        .empty-state .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+        .empty-state p {
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        .edit-toolbar {
+            position: sticky;
+            top: var(--header-height);
+            z-index: 90;
+            background: var(--card-bg);
+            padding: 8px 12px;
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .edit-toolbar::-webkit-scrollbar {
+            display: none;
+        }
+        .toolbar-btn {
+            flex-shrink: 0;
+            padding: 8px 14px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+            min-height: 40px;
+            white-space: nowrap;
+            color: var(--text);
+        }
+        .toolbar-btn:active {
+            background: #f0f0f0;
+            transform: scale(0.95);
+        }
+        .toolbar-btn.capture-btn {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: #fff5f0;
+            font-weight: 600;
+        }
+        .toolbar-btn.import-btn {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: #f0f7f2;
+            font-weight: 600;
+        }
+        .toolbar-btn.scan-btn {
+            border-color: #1565c0;
+            color: #1565c0;
+            background: #f0f6ff;
+            font-weight: 600;
+        }
+        .toolbar-btn.active-direction {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .table-container {
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 0 -4px;
+            padding: 4px;
+            max-height: calc(100vh - var(--header-height) - var(--toolbar-height) - 110px);
+            min-height: 200px;
+            border-radius: 8px;
+            background: white;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        }
+        .table-container table {
+            border-collapse: collapse;
+            min-width: 100%;
+            width: max-content;
+        }
+        .table-container th,
+        .table-container td {
+            border: 1px solid #ccc;
+            padding: 0;
+            position: relative;
+            min-width: 100px;
+            min-height: var(--cell-min-height);
+            height: var(--cell-min-height);
+            background: white;
+            transition: background 0.15s;
+            cursor: pointer;
+            vertical-align: top;
+        }
+        .table-container th {
+            background: #f0f4f1;
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-light);
+            font-weight: 600;
+            height: 32px;
+            min-height: 32px;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--primary-light);
+            padding: 4px;
+            user-select: none;
+        }
+        .table-container td.selected-cell {
+            outline: 3px solid var(--accent);
+            outline-offset: -3px;
+            z-index: 2;
+            background: #fffaf5;
+        }
+        .table-container td.has-content {
+            background: #fafbfa;
+        }
+        .table-container .cell-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 4px;
+            font-size: 13px;
+            word-break: break-all;
+            text-align: center;
+            line-height: 1.3;
+            position: relative;
+        }
+        .table-container .cell-content img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+            pointer-events: none;
+            display: block;
+        }
+        .table-container .cell-content .text-content {
+            font-size: 12px;
+            color: var(--text);
+            word-break: break-word;
+            max-height: 100%;
+            overflow: hidden;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+        .table-container .cell-index {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            font-size: 8px;
+            color: #bbb;
+            pointer-events: none;
+            z-index: 1;
+        }
+        /* 可直接在单元格内编辑的样式 —— 支持自适应字号 */
+        .table-container .cell-content.editable {
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
+            outline: none;
+            cursor: text;
+            white-space: pre-wrap;
+            word-break: break-all;
+            overflow: hidden;
+            transition: font-size 0.08s linear;
+        }
+        /* 图片单元格的小提示图标 */
+        .table-container td.image-cell::after {
+            content: '🔍';
+            position: absolute;
+            left: 4px;
+            bottom: 2px;
+            font-size: 10px;
+            opacity: 0.55;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        .bottom-actions {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            padding: 8px 12px calc(8px + var(--safe-bottom));
+            display: flex;
+            gap: 8px;
+            justify-content: space-around;
+            z-index: 95;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
+        }
+        .bottom-actions .btn {
+            flex: 1;
+            min-height: 46px;
+            font-size: 13px;
+            padding: 8px 10px;
+            border-radius: 10px;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.2s ease;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            width: 100%;
+            max-width: 480px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .modal h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .modal .form-group {
+            margin-bottom: 14px;
+        }
+        .modal .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-light);
+            margin-bottom: 5px;
+        }
+        .modal .form-group input,
+        .modal .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+            font-family: inherit;
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
+        }
+        .modal .form-group input:focus,
+        .modal .form-group textarea:focus {
+            border-color: var(--primary);
+        }
+        .modal .form-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        .modal .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .modal .modal-actions .btn {
+            flex: 1;
+        }
+
+        /* 设置滑块样式 */
+        .slider-container {
+            margin: 16px 0;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        .slider {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #ddd;
+            border-radius: 4px;
+            outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .image-preview-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.94);
+            z-index: 300;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 10px;
+        }
+        .image-preview-overlay.active {
+            display: flex;
+        }
+        .image-preview-overlay img {
+            max-width: 98%;
+            max-height: 98%;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+        }
+        .image-preview-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 13px;
+            pointer-events: none;
+            letter-spacing: 1px;
+        }
+
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            z-index: 400;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.25s ease;
+            text-align: center;
+            max-width: 80vw;
+            font-weight: 500;
+            white-space: pre-line;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .loading-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+            z-index: 350;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .loading-indicator.active {
+            display: flex;
+        }
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* 摄像头全屏模态框 */
+        .camera-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            z-index: 500;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .camera-modal.active {
+            display: flex;
+        }
+        .camera-modal video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #000;
+        }
+        .camera-controls {
+            position: absolute;
+            bottom: 40px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            padding: 20px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.6));
+            z-index: 20;
+        }
+        .camera-controls .capture-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            border: 4px solid white;
+            padding: 6px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .camera-controls .capture-btn:active {
+            transform: scale(0.9);
+        }
+        .camera-controls .capture-btn:disabled {
+            opacity: 0.4;
+        }
+        .camera-controls .capture-btn .inner {
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 50%;
+        }
+        .camera-controls .close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 16px;
+            padding: 12px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            white-space: nowrap;
+        }
+        .camera-controls .close-btn:active {
+            background: rgba(255,255,255,0.4);
+        }
+        .camera-count {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            backdrop-filter: blur(5px);
+            z-index: 20;
+        }
+        .camera-switch-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 24px;
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            z-index: 20;
+            line-height: 1;
+        }
+        .camera-switch-btn:active {
+            background: rgba(255,255,255,0.4);
+        }
+
+        /* ============ 扫码取景框 ============ */
+        .scan-frame {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 78%;
+            max-width: 440px;
+            height: 26vh;
+            min-height: 140px;
+            border: 3px solid var(--primary-light);
+            border-radius: 14px;
+            box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+            pointer-events: none;
+            z-index: 10;
+            overflow: hidden;
+        }
+        .scan-frame::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #7dffb0, transparent);
+            animation: scanMove 2.2s linear infinite;
+            box-shadow: 0 0 8px #7dffb0;
+        }
+        @keyframes scanMove {
+            0% { top: 0; }
+            50% { top: calc(100% - 3px); }
+            100% { top: 0; }
+        }
+        .scan-tip {
+            position: absolute;
+            bottom: 150px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #fff;
+            font-size: 14px;
+            text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+            padding: 0 24px;
+            pointer-events: none;
+            z-index: 20;
+            line-height: 1.5;
+        }
+
+        @media (min-width: 768px) {
+            .view {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 20px;
+            }
+            .table-container {
+                max-height: calc(100vh - 250px);
+            }
+            .bottom-actions {
+                max-width: 900px;
+                margin: 0 auto;
+                border-radius: 16px 16px 0 0;
+                bottom: 0;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 100%;
+            }
+            .table-container th,
+            .table-container td {
+                min-width: 120px;
+                min-height: 100px;
+                height: 100px;
+            }
+        }
+        @media (max-width: 400px) {
+            .table-container th,
+            .table-container td {
+                min-width: 85px;
+                min-height: 75px;
+                height: 75px;
+            }
+            .btn {
+                font-size: 12px;
+                padding: 8px 10px;
+            }
+            .toolbar-btn {
+                font-size: 11px;
+                padding: 6px 10px;
+                min-height: 36px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="toast" id="toast"></div>
+    <div class="loading-indicator" id="loadingIndicator">
+        <div class="spinner"></div>
+        <span id="loadingText">处理中...</span>
+    </div>
+    <div class="image-preview-overlay" id="imagePreviewOverlay">
+        <img id="imagePreviewImg" src="" alt="预览图片">
+        <div class="image-preview-hint">单击任意位置退出全屏</div>
+    </div>
+
+    <header class="app-header">
+        <h1><span class="icon">📊</span> 拍照表格</h1>
+        <div class="header-actions">
+            <button class="header-btn" onclick="switchView('list')" id="listViewBtn">📋 列表</button>
+            <button class="header-btn" onclick="switchView('edit')" id="editViewBtn" style="display:none;">✏️ 编辑</button>
+        </div>
+    </header>
+
+    <div class="view active" id="listView">
+        <div class="list-toolbar">
+            <button class="btn btn-primary" onclick="showCreateModal()">📁 新建表格</button>
+            <button class="btn btn-outline" onclick="exportSelectedTables()" id="exportSelectedBtn" disabled>📤 导出选中</button>
+            <button class="btn btn-outline" onclick="exportAllTables()">📦 导出全部</button>
+            <button class="btn btn-accent" onclick="exportBackup()">💾 备份数据</button>
+            <button class="btn btn-outline" onclick="importBackup()">📥 导入备份</button>
+        </div>
+        <div class="table-list" id="tableList"></div>
+    </div>
+
+    <div class="view" id="editView">
+        <div class="edit-toolbar" id="editToolbar">
+            <button class="toolbar-btn" onclick="goBackToList()">← 返回</button>
+            <button class="toolbar-btn capture-btn" onclick="openCameraModal()">📷 拍照</button>
+            <button class="toolbar-btn import-btn" onclick="importFromAlbum()">🖼️ 相册导入</button>
+            <button class="toolbar-btn scan-btn" onclick="openScanModal()">🔍 扫码</button>
+            <button class="toolbar-btn" id="directionToggleBtn" onclick="toggleFillDirection()" title="切换填充方向">↕️ 方向: 行优先</button>
+            <button class="toolbar-btn" onclick="editSelectedCell()">✏️ 编辑文本</button>
+            <button class="toolbar-btn" onclick="clearSelectedCell()">🗑️ 删除内容</button>
+            <button class="toolbar-btn" onclick="addRow()">➕ 加行</button>
+            <button class="toolbar-btn" onclick="exportCurrentTable()">📤 导出</button>
+            <button class="toolbar-btn" onclick="showCellInfo()">ℹ️ 信息</button>
+            <button class="toolbar-btn" onclick="openSettingsModal()">⚙️ 设置</button>
+        </div>
+        <div class="table-container" id="tableContainer"></div>
+        <div class="bottom-actions" style="display:none;" id="bottomActionsBar">
+            <button class="btn btn-primary" onclick="openCameraModal()">📷 拍照</button>
+            <button class="btn btn-accent" onclick="importFromAlbum()">🖼️ 相册</button>
+            <button class="btn btn-outline" onclick="editSelectedCell()">✏️ 文本</button>
+            <button class="btn btn-danger" onclick="clearSelectedCell()">🗑️ 清除</button>
+        </div>
+    </div>
+
+    <!-- 新建表格 -->
+    <div class="modal-overlay" id="createModal">
+        <div class="modal">
+            <h2>📁 新建表格</h2>
+            <div class="form-group">
+                <label>表格名称</label>
+                <input type="text" id="newTableName" placeholder="请输入表格名称" value="新表格">
+            </div>
+            <div class="form-group">
+                <label>列数</label>
+                <input type="number" id="newTableCols" value="4" min="1" max="20" inputmode="numeric">
+            </div>
+            <div class="form-group">
+                <label>行数</label>
+                <input type="number" id="newTableRows" value="10" min="1" max="500" inputmode="numeric">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeModal('createModal')">取消</button>
+                <button class="btn btn-primary" onclick="createNewTable()">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑文本 -->
+    <div class="modal-overlay" id="editTextModal">
+        <div class="modal">
+            <h2>✏️ 编辑单元格文本</h2>
+            <div class="form-group">
+                <label id="editTextCellLabel">单元格位置</label>
+                <textarea id="editTextInput" placeholder="请输入文本内容"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeModal('editTextModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveCellText()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 高级压缩设置模态框 -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h2>⚙️ 高级压缩设置</h2>
+            <div class="slider-container">
+                <div class="slider-label"><span>压缩质量</span><span id="qualityValue">70%</span></div>
+                <input type="range" id="qualitySlider" min="10" max="100" value="70" class="slider">
+            </div>
+            <div class="slider-container">
+                <div class="slider-label"><span>最大宽度</span><span id="maxWidthValue">800px</span></div>
+                <input type="range" id="maxWidthSlider" min="100" max="4000" value="800" class="slider">
+            </div>
+            <div class="slider-container">
+                <div class="slider-label"><span>最大高度</span><span id="maxHeightValue">800px</span></div>
+                <input type="range" id="maxHeightSlider" min="100" max="4000" value="800" class="slider">
+            </div>
+
+            <!-- 输出格式 -->
+            <div class="form-group">
+                <label>输出格式</label>
+                <select id="outputFormat" style="width:100%; padding:10px; border:2px solid var(--border); border-radius:8px;">
+                    <option value="image/jpeg">JPEG</option>
+                    <option value="image/webp">WebP</option>
+                    <option value="image/png">PNG</option>
+                </select>
+            </div>
+
+            <!-- 目标大小控制 -->
+            <div class="slider-container">
+                <div class="slider-label"><span>目标大小 (KB)</span><span id="targetSizeValue">自动</span></div>
+                <input type="range" id="targetSizeSlider" min="0" max="2000" value="0" class="slider">
+                <p style="font-size:12px; color:#888; margin-top:4px;">设为 0 表示不限制，只使用上方质量参数</p>
+            </div>
+
+            <!-- 极致压缩模式 -->
+            <div style="display:flex; align-items:center; gap:10px; margin:10px 0;">
+                <label style="display:flex; align-items:center; cursor:pointer;">
+                    <input type="checkbox" id="ultraCompression" style="margin-right:8px;"> 启用极致压缩模式
+                </label>
+            </div>
+            <div id="ultraOptions" style="display:none; margin-top:10px;">
+                <div class="slider-container">
+                    <div class="slider-label"><span>压缩强度</span><span id="ultraStrengthValue">中</span></div>
+                    <input type="range" id="ultraStrength" min="1" max="3" value="2" class="slider">
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; margin:8px 0;">
+                    <label style="display:flex; align-items:center; cursor:pointer;">
+                        <input type="checkbox" id="removeMetadata" checked> 移除元数据（转 Base64 时自动移除）
+                    </label>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+                <button class="btn btn-outline" onclick="closeModal('settingsModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 摄像头全屏模态框 -->
+    <div class="camera-modal" id="cameraModal">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <div class="camera-count" id="cameraCount">已拍: 0 张</div>
+        <button class="camera-switch-btn" id="switchCameraBtn" title="切换摄像头">🔄</button>
+        <div class="camera-controls">
+            <button class="close-btn" id="closeCameraBtn">✕ 关闭</button>
+            <button class="capture-btn" id="captureBtn" disabled><div class="inner"></div></button>
+        </div>
+    </div>
+
+    <!-- 扫码全屏模态框 -->
+    <div class="camera-modal" id="scanModal">
+        <video id="scanVideo" autoplay playsinline muted></video>
+        <div class="scan-frame"></div>
+        <div class="camera-count" id="scanCount">已扫: 0 个</div>
+        <div class="scan-tip" id="scanTip">将商品条码 / 二维码对准取景框</div>
+        <button class="camera-switch-btn" id="scanSwitchBtn" title="切换摄像头">🔄</button>
+        <div class="camera-controls">
+            <button class="close-btn" id="closeScanBtn">✕ 关闭</button>
+            <button class="close-btn" id="manualScanBtn">⌨️ 手动输入</button>
+        </div>
+    </div>
+
+    <input type="file" id="albumInput" accept="image/*" multiple style="display:none;">
+    <input type="file" id="backupInput" accept=".json,application/json" style="display:none;">
+
+    <script>
+        // ============================================================
+        // 全局状态
+        // ============================================================
+        const DB_NAME = 'ExcelPhotoDB_V2';
+        const DB_VERSION = 2;
+        const STORE_NAME = 'tables';
+        const AUTO_SAVE_DEBOUNCE = 500;
+
+        // 压缩参数（将从 localStorage 读取）
+        let COMPRESS_SETTINGS = {
+            quality: 0.7,
+            maxWidth: 800,
+            maxHeight: 800,
+            format: 'image/jpeg',
+            targetSizeKB: 0,
+            ultra: false,
+            ultraStrength: 2,
+            removeMetadata: true
+        };
+
+        let db = null;
+        let currentView = 'list';
+        let currentTableId = null;
+        let currentTableData = null;
+        let selectedCell = { row: -1, col: -1 };
+        let autoSaveTimer = null;
+        let resizeTimer = null;
+        let isInitialized = false;
+        let fillDirection = 'row';
+        let selectedTablesForExport = new Set();
+
+        // 摄像头相关（拍照）
+        let cameraStream = null;
+        let facingMode = 'environment';
+        let photoCount = 0;
+
+        // 摄像头相关（扫码）
+        let scanStream = null;
+        let scanDetector = null;
+        let scanTimer = null;
+        let scanActive = false;
+        let lastCode = '';
+        let lastCodeTime = 0;
+        let scannedCount = 0;
+
+        // ============================================================
+        // IndexedDB 初始化
+        // ============================================================
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                if (db) { resolve(db); return; }
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = (e) => { console.error(e); showToast('❌ 数据库初始化失败'); reject(e); };
+                request.onsuccess = (e) => { db = e.target.result; resolve(db); };
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('name', 'name', { unique: false });
+                        store.createIndex('updatedAt', 'updatedAt', { unique: false });
+                    }
+                };
+            });
+        }
+
+        function getAllTables() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = () => { const tables = request.result || []; tables.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); resolve(tables); };
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function getTableById(id) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.get(id);
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function saveTableToDB(tableData) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.put(tableData);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function deleteTableFromDB(id) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.delete(id);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // ============================================================
+        // 工具函数
+        // ============================================================
+        function generateId() { return 'tbl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9); }
+
+        function showToast(message, duration = 2000) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toast._hideTimer);
+            toast._hideTimer = setTimeout(() => toast.classList.remove('show'), duration);
+        }
+
+        function showLoading(text = '处理中...') {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingIndicator').classList.add('active');
+        }
+
+        function hideLoading() { document.getElementById('loadingIndicator').classList.remove('active'); }
+
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+
+        function switchView(view) {
+            currentView = view;
+            document.getElementById('listView').classList.toggle('active', view === 'list');
+            document.getElementById('editView').classList.toggle('active', view === 'edit');
+            document.getElementById('listViewBtn').style.display = view === 'list' ? 'none' : 'inline-flex';
+            document.getElementById('editViewBtn').style.display = view === 'edit' ? 'none' : 'inline-flex';
+            if (view === 'list') renderTableList();
+            if (view === 'edit') requestAnimationFrame(() => requestAnimationFrame(fitAllCells));
+        }
+
+        function goBackToList() { saveCurrentTableNow(); switchView('list'); }
+
+        // ============================================================
+        // 高级图片压缩函数
+        // ============================================================
+        function compressImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let quality = COMPRESS_SETTINGS.quality;
+                        let maxW = COMPRESS_SETTINGS.maxWidth;
+                        let maxH = COMPRESS_SETTINGS.maxHeight;
+                        const format = COMPRESS_SETTINGS.format;
+                        const targetSizeKB = COMPRESS_SETTINGS.targetSizeKB;
+                        const ultra = COMPRESS_SETTINGS.ultra;
+                        const strength = COMPRESS_SETTINGS.ultraStrength;
+                        if (ultra) {
+                            const factor = (strength === 1) ? 0.8 : (strength === 2 ? 0.6 : 0.4);
+                            maxW = Math.floor(maxW * factor);
+                            maxH = Math.floor(maxH * factor);
+                            quality = quality * (strength === 1 ? 0.8 : (strength === 2 ? 0.6 : 0.4));
+                            quality = Math.max(0.1, Math.min(1, quality));
+                        }
+                        let width = img.width, height = img.height;
+                        if (width > maxW || height > maxH) {
+                            const ratio = Math.min(maxW / width, maxH / height);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        function exportWithQuality(q) {
+                            if (format === 'image/png') return canvas.toDataURL('image/png', q);
+                            else if (format === 'image/webp') return canvas.toDataURL('image/webp', q);
+                            else return canvas.toDataURL('image/jpeg', q);
+                        }
+
+                        let finalDataUrl;
+                        if (targetSizeKB > 0) {
+                            let low = 0.1, high = 1.0, mid = 0.5;
+                            let bestDataUrl = exportWithQuality(mid);
+                            let bestSize = (bestDataUrl.length * 3) / 4 / 1024;
+                            for (let i = 0; i < 15; i++) {
+                                if (Math.abs(bestSize - targetSizeKB) / targetSizeKB < 0.1) break;
+                                if (bestSize > targetSizeKB) high = mid;
+                                else low = mid;
+                                mid = (low + high) / 2;
+                                const testData = exportWithQuality(mid);
+                                const testSize = (testData.length * 3) / 4 / 1024;
+                                if (Math.abs(testSize - targetSizeKB) < Math.abs(bestSize - targetSizeKB)) {
+                                    bestDataUrl = testData;
+                                    bestSize = testSize;
+                                }
+                            }
+                            finalDataUrl = bestDataUrl;
+                        } else {
+                            finalDataUrl = exportWithQuality(quality);
+                        }
+                        resolve(finalDataUrl);
+                    };
+                    img.onerror = () => reject(new Error('图片加载失败'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function compressCanvas(canvas) {
+            return new Promise((resolve, reject) => {
+                try {
+                    let quality = COMPRESS_SETTINGS.quality;
+                    let maxW = COMPRESS_SETTINGS.maxWidth;
+                    let maxH = COMPRESS_SETTINGS.maxHeight;
+                    const format = COMPRESS_SETTINGS.format;
+                    const targetSizeKB = COMPRESS_SETTINGS.targetSizeKB;
+                    const ultra = COMPRESS_SETTINGS.ultra;
+                    const strength = COMPRESS_SETTINGS.ultraStrength;
+                    if (ultra) {
+                        const factor = (strength === 1) ? 0.8 : (strength === 2 ? 0.6 : 0.4);
+                        maxW = Math.floor(maxW * factor);
+                        maxH = Math.floor(maxH * factor);
+                        quality = quality * (strength === 1 ? 0.8 : (strength === 2 ? 0.6 : 0.4));
+                        quality = Math.max(0.1, Math.min(1, quality));
+                    }
+                    let width = canvas.width, height = canvas.height;
+                    if (width > maxW || height > maxH) {
+                        const ratio = Math.min(maxW / width, maxH / height);
+                        width = Math.round(width * ratio);
+                        height = Math.round(height * ratio);
+                    }
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const ctx = tempCanvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(canvas, 0, 0, width, height);
+
+                    function exportWithQuality(q) {
+                        if (format === 'image/png') return tempCanvas.toDataURL('image/png', q);
+                        else if (format === 'image/webp') return tempCanvas.toDataURL('image/webp', q);
+                        else return tempCanvas.toDataURL('image/jpeg', q);
+                    }
+
+                    let finalDataUrl;
+                    if (targetSizeKB > 0) {
+                        let low = 0.1, high = 1.0, mid = 0.5;
+                        let bestDataUrl = exportWithQuality(mid);
+                        let bestSize = (bestDataUrl.length * 3) / 4 / 1024;
+                        for (let i = 0; i < 15; i++) {
+                            if (Math.abs(bestSize - targetSizeKB) / targetSizeKB < 0.1) break;
+                            if (bestSize > targetSizeKB) high = mid;
+                            else low = mid;
+                            mid = (low + high) / 2;
+                            const testData = exportWithQuality(mid);
+                            const testSize = (testData.length * 3) / 4 / 1024;
+                            if (Math.abs(testSize - targetSizeKB) < Math.abs(bestSize - targetSizeKB)) {
+                                bestDataUrl = testData;
+                                bestSize = testSize;
+                            }
+                        }
+                        finalDataUrl = bestDataUrl;
+                    } else {
+                        finalDataUrl = exportWithQuality(quality);
+                    }
+                    resolve(finalDataUrl);
+                } catch (err) { reject(err); }
+            });
+        }
+
+        // ============================================================
+        // 压缩设置管理
+        // ============================================================
+        function loadSettings() {
+            try {
+                const saved = localStorage.getItem('photoTableCompressSettings');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    COMPRESS_SETTINGS = {
+                        quality: parsed.quality ?? 0.7,
+                        maxWidth: parsed.maxWidth ?? 800,
+                        maxHeight: parsed.maxHeight ?? 800,
+                        format: parsed.format ?? 'image/jpeg',
+                        targetSizeKB: parsed.targetSizeKB ?? 0,
+                        ultra: parsed.ultra ?? false,
+                        ultraStrength: parsed.ultraStrength ?? 2,
+                        removeMetadata: parsed.removeMetadata ?? true
+                    };
+                }
+            } catch (e) { console.warn('读取设置失败，使用默认值'); }
+            document.getElementById('qualitySlider').value = Math.round(COMPRESS_SETTINGS.quality * 100);
+            document.getElementById('maxWidthSlider').value = COMPRESS_SETTINGS.maxWidth;
+            document.getElementById('maxHeightSlider').value = COMPRESS_SETTINGS.maxHeight;
+            document.getElementById('outputFormat').value = COMPRESS_SETTINGS.format;
+            document.getElementById('targetSizeSlider').value = COMPRESS_SETTINGS.targetSizeKB;
+            document.getElementById('ultraCompression').checked = COMPRESS_SETTINGS.ultra;
+            document.getElementById('ultraStrength').value = COMPRESS_SETTINGS.ultraStrength;
+            document.getElementById('removeMetadata').checked = COMPRESS_SETTINGS.removeMetadata;
+            updateSettingLabels();
+            toggleUltraOptions();
+        }
+
+        function updateSettingLabels() {
+            document.getElementById('qualityValue').textContent = Math.round(COMPRESS_SETTINGS.quality * 100) + '%';
+            document.getElementById('maxWidthValue').textContent = COMPRESS_SETTINGS.maxWidth + 'px';
+            document.getElementById('maxHeightValue').textContent = COMPRESS_SETTINGS.maxHeight + 'px';
+            const target = COMPRESS_SETTINGS.targetSizeKB;
+            document.getElementById('targetSizeValue').textContent = target === 0 ? '自动' : target + ' KB';
+            const strengthMap = { 1: '低', 2: '中', 3: '高' };
+            document.getElementById('ultraStrengthValue').textContent = strengthMap[COMPRESS_SETTINGS.ultraStrength] || '中';
+        }
+
+        function toggleUltraOptions() {
+            const checked = document.getElementById('ultraCompression').checked;
+            document.getElementById('ultraOptions').style.display = checked ? 'block' : 'none';
+        }
+
+        function saveSettings() {
+            const quality = parseInt(document.getElementById('qualitySlider').value) / 100;
+            const maxWidth = parseInt(document.getElementById('maxWidthSlider').value);
+            const maxHeight = parseInt(document.getElementById('maxHeightSlider').value);
+            const format = document.getElementById('outputFormat').value;
+            const targetSizeKB = parseInt(document.getElementById('targetSizeSlider').value);
+            const ultra = document.getElementById('ultraCompression').checked;
+            const ultraStrength = parseInt(document.getElementById('ultraStrength').value);
+            const removeMetadata = document.getElementById('removeMetadata').checked;
+            COMPRESS_SETTINGS = { quality, maxWidth, maxHeight, format, targetSizeKB, ultra, ultraStrength, removeMetadata };
+            try {
+                localStorage.setItem('photoTableCompressSettings', JSON.stringify(COMPRESS_SETTINGS));
+                showToast('✅ 设置已保存');
+            } catch (e) { showToast('❌ 保存失败'); }
+            updateSettingLabels();
+            closeModal('settingsModal');
+        }
+
+        function openSettingsModal() {
+            document.getElementById('qualitySlider').value = Math.round(COMPRESS_SETTINGS.quality * 100);
+            document.getElementById('maxWidthSlider').value = COMPRESS_SETTINGS.maxWidth;
+            document.getElementById('maxHeightSlider').value = COMPRESS_SETTINGS.maxHeight;
+            document.getElementById('outputFormat').value = COMPRESS_SETTINGS.format;
+            document.getElementById('targetSizeSlider').value = COMPRESS_SETTINGS.targetSizeKB;
+            document.getElementById('ultraCompression').checked = COMPRESS_SETTINGS.ultra;
+            document.getElementById('ultraStrength').value = COMPRESS_SETTINGS.ultraStrength;
+            document.getElementById('removeMetadata').checked = COMPRESS_SETTINGS.removeMetadata;
+            updateSettingLabels();
+            toggleUltraOptions();
+            openModal('settingsModal');
+        }
+
+        function bindSliderEvents() {
+            document.getElementById('qualitySlider').addEventListener('input', function() {
+                document.getElementById('qualityValue').textContent = this.value + '%';
+            });
+            document.getElementById('maxWidthSlider').addEventListener('input', function() {
+                document.getElementById('maxWidthValue').textContent = this.value + 'px';
+            });
+            document.getElementById('maxHeightSlider').addEventListener('input', function() {
+                document.getElementById('maxHeightValue').textContent = this.value + 'px';
+            });
+            document.getElementById('targetSizeSlider').addEventListener('input', function() {
+                const v = parseInt(this.value);
+                document.getElementById('targetSizeValue').textContent = v === 0 ? '自动' : v + ' KB';
+            });
+            document.getElementById('ultraCompression').addEventListener('change', toggleUltraOptions);
+            document.getElementById('ultraStrength').addEventListener('input', function() {
+                const map = { 1: '低', 2: '中', 3: '高' };
+                document.getElementById('ultraStrengthValue').textContent = map[this.value] || '中';
+            });
+        }
+
+        // ============================================================
+        // 表格列表
+        // ============================================================
+        async function renderTableList() {
+            const listContainer = document.getElementById('tableList');
+            try {
+                const tables = await getAllTables();
+                if (tables.length === 0) {
+                    listContainer.innerHTML =
+                        `<div class="empty-state"><div class="empty-icon">📋</div><h3>还没有表格</h3><p>点击"新建表格"开始创建您的第一个拍照表格</p><button class="btn btn-primary" onclick="showCreateModal()">📁 新建表格</button></div>`;
+                } else {
+                    listContainer.innerHTML = tables.map(table => {
+                        const cellCount = Object.keys(table.cells || {}).length;
+                        const imageCount = Object.values(table.cells || {}).filter(c => c.type === 'image').length;
+                        const updatedDate = table.updatedAt ? new Date(table.updatedAt).toLocaleString('zh-CN') : '未知';
+                        const isSelected = selectedTablesForExport.has(table.id);
+                        return `
+                            <div class="table-card ${isSelected ? 'selected' : ''}" data-id="${table.id}" onclick="handleTableCardClick(event, '${table.id}')">
+                                <div class="checkbox ${isSelected ? 'checked' : ''}" onclick="toggleSelectTable(event, '${table.id}')">${isSelected ? '✓' : ''}</div>
+                                <div class="card-info" onclick="openTable('${table.id}')">
+                                    <div class="card-name">📊 ${table.name || '未命名'}</div>
+                                    <div class="card-meta"><span>📐 ${table.rows}×${table.cols}</span><span>📝 ${cellCount} 个内容</span><span>🖼️ ${imageCount} 张图片</span><span>🕐 ${updatedDate}</span></div>
+                                </div>
+                                <div class="card-actions">
+                                    <button class="icon-btn" onclick="event.stopPropagation(); openTable('${table.id}')" title="编辑">✏️</button>
+                                    <button class="icon-btn" onclick="event.stopPropagation(); duplicateTable('${table.id}')" title="复制">📋</button>
+                                    <button class="icon-btn" onclick="event.stopPropagation(); deleteTable('${table.id}')" title="删除" style="color:#e74c3c;">🗑️</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                updateExportButtonState();
+            } catch (err) { console.error(err); showToast('❌ 加载列表失败'); }
+        }
+
+        function handleTableCardClick(event, id) {
+            if (event.target.closest('.checkbox') || event.target.closest('.card-actions')) return;
+            openTable(id);
+        }
+
+        function toggleSelectTable(event, id) {
+            event.stopPropagation();
+            if (selectedTablesForExport.has(id)) selectedTablesForExport.delete(id);
+            else selectedTablesForExport.add(id);
+            renderTableList();
+        }
+
+        function updateExportButtonState() {
+            const btn = document.getElementById('exportSelectedBtn');
+            if (selectedTablesForExport.size > 0) { btn.disabled = false; btn.textContent = `📤 导出选中(${selectedTablesForExport.size})`; } else { btn.disabled = true; btn.textContent = '📤 导出选中'; }
+        }
+
+        function showCreateModal() {
+            document.getElementById('newTableName').value = '新表格 ' + new Date().toLocaleDateString('zh-CN');
+            document.getElementById('newTableCols').value = 4;
+            document.getElementById('newTableRows').value = 10;
+            openModal('createModal');
+        }
+
+        async function createNewTable() {
+            const name = document.getElementById('newTableName').value.trim() || '新表格';
+            const cols = parseInt(document.getElementById('newTableCols').value) || 4;
+            const rows = parseInt(document.getElementById('newTableRows').value) || 10;
+            if (cols < 1 || cols > 30) { showToast('❌ 列数需在1-30之间'); return; }
+            if (rows < 1 || rows > 500) { showToast('❌ 行数需在1-500之间'); return; }
+            const now = Date.now();
+            const tableData = { id: generateId(), name, rows, cols, cells: {}, createdAt: now, updatedAt: now };
+            try {
+                await saveTableToDB(tableData);
+                closeModal('createModal');
+                showToast('✅ 表格创建成功');
+                renderTableList();
+                openTable(tableData.id);
+            } catch (err) { console.error(err); showToast('❌ 创建失败'); }
+        }
+
+        async function deleteTable(id) {
+            if (!confirm('确定要删除吗？')) return;
+            try { await deleteTableFromDB(id); selectedTablesForExport.delete(id); showToast('🗑️ 已删除'); renderTableList(); } catch (err) { console.error(err); showToast('❌ 删除失败'); }
+        }
+
+        async function duplicateTable(id) {
+            try {
+                const original = await getTableById(id);
+                if (!original) { showToast('❌ 表格不存在'); return; }
+                const copy = JSON.parse(JSON.stringify(original));
+                copy.id = generateId();
+                copy.name = (original.name || '表格') + ' - 副本';
+                copy.createdAt = Date.now();
+                copy.updatedAt = Date.now();
+                await saveTableToDB(copy);
+                showToast('✅ 已复制');
+                renderTableList();
+            } catch (err) { console.error(err); showToast('❌ 复制失败'); }
+        }
+
+        // ============================================================
+        // 表格编辑
+        // ============================================================
+        async function openTable(id) {
+            try {
+                const tableData = await getTableById(id);
+                if (!tableData) { showToast('❌ 表格不存在'); return; }
+                currentTableId = id;
+                currentTableData = JSON.parse(JSON.stringify(tableData));
+                selectedCell = { row: -1, col: -1 };
+                renderEditTable();
+                switchView('edit');
+                showToast(`📊 已打开: ${tableData.name}`);
+            } catch (err) { console.error(err); showToast('❌ 打开失败'); }
+        }
+
+        function renderEditTable() {
+            const container = document.getElementById('tableContainer');
+            if (!currentTableData) return;
+            const { rows, cols, cells } = currentTableData;
+            let html = '<table><thead><tr><th style="min-width:40px;width:40px;position:sticky;left:0;z-index:10;background:#e8f0eb;">#</th>';
+            for (let c = 0; c < cols; c++) {
+                const colLetter = String.fromCharCode(65 + (c % 26));
+                const colNum = Math.floor(c / 26);
+                const label = colNum > 0 ? String.fromCharCode(64 + colNum) + colLetter : colLetter;
+                html += `<th>${label}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+            for (let r = 0; r < rows; r++) {
+                html += '<tr>';
+                html += `<td style="min-width:40px;width:40px;background:#f0f4f1;font-weight:600;font-size:12px;text-align:center;color:#666;position:sticky;left:0;z-index:1;cursor:default;height:var(--cell-min-height);">${r + 1}</td>`;
+                for (let c = 0; c < cols; c++) {
+                    const key = `${r}-${c}`;
+                    const cellData = cells[key];
+                    const isSelected = selectedCell.row === r && selectedCell.col === c;
+                    const isImageCell = !!(cellData && cellData.type === 'image' && cellData.imageData);
+                    const textValue = (cellData && cellData.type === 'text' && cellData.value) ? cellData.value : '';
+                    let contentHTML = '', contentClass = 'cell-content';
+                    if (isImageCell) {
+                        contentHTML = `<img src="${cellData.imageData}" alt="图片">`;
+                        contentClass += ' has-image';
+                    } else {
+                        // 文本或空单元格：直接使用 contenteditable，点击即可输入
+                        contentHTML = escapeHtml(textValue);
+                        contentClass += ' editable';
+                    }
+                    const cellClass = [isSelected ? 'selected-cell' : '', cellData ? 'has-content' : '', isImageCell ? 'image-cell' : ''].filter(Boolean).join(' ');
+                    const editAttrs = isImageCell ? '' : ` contenteditable="true" enterkeyhint="next" data-row="${r}" data-col="${c}"`;
+                    html += `<td class="${cellClass}" data-row="${r}" data-col="${c}" onclick="handleCellClick(${r}, ${c})">`;
+                    html += `<div class="${contentClass}"${editAttrs}>${contentHTML}</div>`;
+                    html += `<span class="cell-index">${r+1},${c+1}</span>`;
+                    html += '</td>';
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table>';
+            container.innerHTML = html;
+
+            // 渲染完成后自适应字号
+            requestAnimationFrame(() => requestAnimationFrame(fitAllCells));
+        }
+
+        function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
+
+        // ============================================================
+        // 【新增】单元格内容自适应（文字 / 条码）
+        // ============================================================
+        function fitAllCells() {
+            const container = document.getElementById('tableContainer');
+            if (!container) return;
+            container.querySelectorAll('.cell-content.editable').forEach(el => fitCellText(el));
+        }
+
+        function fitCellText(el) {
+            const td = el.closest('td');
+            if (!td) return;
+            const rect = td.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const maxW = rect.width - 10;
+            const maxH = rect.height - 10;
+
+            const MAX_SIZE = 14;
+            const MIN_SIZE = 6;
+            el.style.lineHeight = '1.15';
+            el.style.fontSize = MAX_SIZE + 'px';
+
+            const text = (el.textContent || '').trim();
+            if (!text) return;
+
+            // 单行内容宽度优先判断
+            let size = MAX_SIZE;
+            let guard = 0;
+            while (guard < 60) {
+                guard++;
+                const overH = el.scrollHeight > maxH + 0.5;
+                const overW = el.scrollWidth > maxW + 0.5;
+                if (!overH && !overW) break;
+                if (size <= MIN_SIZE) break;
+                size -= 1;
+                el.style.fontSize = size + 'px';
+            }
+        }
+
+        // ============================================================
+        // 单元格点击 / 输入
+        // ============================================================
+        function handleCellClick(row, col) {
+            selectedCell = { row, col };
+            const container = document.getElementById('tableContainer');
+            if (container) {
+                container.querySelectorAll('td.selected-cell').forEach(td => td.classList.remove('selected-cell'));
+                const td = container.querySelector(`td[data-row="${row}"][data-col="${col}"]`);
+                if (td) td.classList.add('selected-cell');
+            }
+            document.getElementById('bottomActionsBar').style.display = 'flex';
+
+            // 【新增】单击图片单元格 → 全屏预览
+            const cellData = currentTableData && currentTableData.cells[getCellKey(row, col)];
+            if (cellData && cellData.type === 'image' && cellData.imageData) {
+                showImagePreview(cellData.imageData);
+            }
+        }
+
+        // 单元格内直接输入：实时更新数据（不重建表格，保持光标）
+        function handleCellInput(e) {
+            const el = e.target.closest('.cell-content.editable');
+            if (!el || !currentTableData) return;
+            const row = parseInt(el.dataset.row, 10);
+            const col = parseInt(el.dataset.col, 10);
+            if (isNaN(row) || isNaN(col)) return;
+            const key = getCellKey(row, col);
+            let text = (typeof el.innerText === 'string') ? el.innerText : (el.textContent || '');
+            text = text.replace(/\u00a0/g, ' ');
+            text = text.replace(/\n+$/g, ''); // 去掉末尾多余换行
+            const td = el.closest('td');
+            if (text.trim() === '') {
+                delete currentTableData.cells[key];
+                if (td) td.classList.remove('has-content');
+            } else {
+                currentTableData.cells[key] = { type: 'text', value: text, imageData: null };
+                if (td) td.classList.add('has-content');
+            }
+            currentTableData.updatedAt = Date.now();
+            scheduleAutoSave();
+        }
+
+        // 粘贴时只插入纯文本，避免带入 HTML 格式
+        function handleCellPaste(e) {
+            const el = e.target.closest('.cell-content.editable');
+            if (!el) return;
+            e.preventDefault();
+            const clipboard = e.clipboardData || window.clipboardData;
+            let text = clipboard ? clipboard.getData('text/plain') : '';
+            if (!text) return;
+            // 粘贴多行时，只取第一行（避免破坏单元格）
+            if (text.includes('\n') && !text.includes('\t')) {
+                text = text.split('\n').filter(l => l.trim() !== '').join('\n');
+            }
+            if (document.execCommand) {
+                document.execCommand('insertText', false, text);
+            } else {
+                const sel = window.getSelection();
+                if (sel && sel.rangeCount) {
+                    const range = sel.getRangeAt(0);
+                    range.deleteContents();
+                    const textNode = document.createTextNode(text);
+                    range.insertNode(textNode);
+                    range.setStartAfter(textNode);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }
+
+        // ============================================================
+        // 【新增】回车 / 下一格键 → 自动向右跳转
+        // ============================================================
+        function handleCellKeydown(e) {
+            const el = e.target.closest('.cell-content.editable');
+            if (!el) return;
+
+            if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                const row = parseInt(el.dataset.row, 10);
+                const col = parseInt(el.dataset.col, 10);
+                if (isNaN(row) || isNaN(col)) return;
+                moveToNextCell(row, col);
+                return;
+            }
+
+            // Tab 也支持向右跳转
+            if (e.key === 'Tab' && !e.shiftKey) {
+                e.preventDefault();
+                const row = parseInt(el.dataset.row, 10);
+                const col = parseInt(el.dataset.col, 10);
+                if (isNaN(row) || isNaN(col)) return;
+                moveToNextCell(row, col);
+                return;
+            }
+        }
+
+        // 兼容部分手机输入法的 "下一格 / 完成" 键
+        function handleCellBeforeInput(e) {
+            const el = e.target.closest('.cell-content.editable');
+            if (!el) return;
+            if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
+                if (e.shiftKey) return; // Shift+Enter 保留换行
+                e.preventDefault();
+                const row = parseInt(el.dataset.row, 10);
+                const col = parseInt(el.dataset.col, 10);
+                if (isNaN(row) || isNaN(col)) return;
+                moveToNextCell(row, col);
+            }
+        }
+
+        // 失焦时重新自适应字号
+        function handleCellFocusOut(e) {
+            const el = e.target.closest('.cell-content.editable');
+            if (el) fitCellText(el);
+        }
+
+        function moveToNextCell(row, col) {
+            if (!currentTableData) return;
+            const { cols, rows, cells } = currentTableData;
+            let r = row, c = col;
+            let needRender = false;
+            let guard = 0;
+            const maxGuard = (rows + 5) * cols + 5;
+
+            while (guard < maxGuard) {
+                guard++;
+                c++;
+                if (c >= currentTableData.cols) { c = 0; r++; }
+                if (r >= currentTableData.rows) {
+                    currentTableData.rows += 1;
+                    currentTableData.updatedAt = Date.now();
+                    scheduleAutoSave();
+                    needRender = true;
+                    break;
+                }
+                const data = cells[getCellKey(r, c)];
+                if (!data || data.type !== 'image') break; // 跳过图片格
+            }
+
+            selectedCell = { row: r, col: c };
+
+            if (needRender) {
+                renderEditTable();
+                requestAnimationFrame(() => focusCell(r, c));
+            } else {
+                selectAndFocusCell(r, c);
+            }
+        }
+
+        function selectAndFocusCell(row, col) {
+            selectedCell = { row, col };
+            const container = document.getElementById('tableContainer');
+            if (!container) return;
+            container.querySelectorAll('td.selected-cell').forEach(td => td.classList.remove('selected-cell'));
+            const td = container.querySelector(`td[data-row="${row}"][data-col="${col}"]`);
+            if (!td) return;
+            td.classList.add('selected-cell');
+            document.getElementById('bottomActionsBar').style.display = 'flex';
+
+            try { td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+
+            const editable = td.querySelector('.cell-content.editable');
+            if (editable) {
+                editable.focus({ preventScroll: true });
+                const range = document.createRange();
+                range.selectNodeContents(editable);
+                range.collapse(false);
+                const sel = window.getSelection();
+                if (sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }
+
+        function focusCell(row, col) { selectAndFocusCell(row, col); }
+
+        // ============================================================
+        // 基础数据操作
+        // ============================================================
+        function getCellKey(row, col) { return `${row}-${col}`; }
+
+        function getSelectedCellData() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) return null;
+            return currentTableData.cells[getCellKey(selectedCell.row, selectedCell.col)] || null;
+        }
+
+        function setCellData(row, col, data) {
+            const key = getCellKey(row, col);
+            if (data === null || data === undefined) delete currentTableData.cells[key];
+            else currentTableData.cells[key] = data;
+            currentTableData.updatedAt = Date.now();
+            scheduleAutoSave();
+            renderEditTable();
+        }
+
+        function getNextEmptyCell(startRow, startCol, direction = fillDirection) {
+            const { rows, cols, cells } = currentTableData;
+            let r = startRow, c = startCol;
+            if (cells[getCellKey(r, c)]) {
+                if (direction === 'row') { c++; if (c >= cols) { c = 0; r++; } } else { r++; if (r >= rows) { r = 0; c++; } }
+            }
+            while (r < rows && c < cols) {
+                if (!cells[getCellKey(r, c)]) return { row: r, col: c };
+                if (direction === 'row') { c++; if (c >= cols) { c = 0; r++; } } else { r++; if (r >= rows) { r = 0; c++; } }
+            }
+            if (direction === 'row') { currentTableData.rows = rows + 1; return { row: rows, col: 0 }; } else { currentTableData.cols = cols + 1; return { row: 0, col: cols }; }
+        }
+
+        function addRow() { currentTableData.rows += 1; currentTableData.updatedAt = Date.now(); scheduleAutoSave(); renderEditTable(); showToast('➕ 已添加一行'); }
+
+        function toggleFillDirection() {
+            fillDirection = fillDirection === 'row' ? 'column' : 'row';
+            updateDirectionButton();
+            showToast(fillDirection === 'row' ? '↕️ 填充方向：行优先' : '↔️ 填充方向：列优先');
+        }
+
+        function updateDirectionButton() {
+            const btn = document.getElementById('directionToggleBtn');
+            if (btn) {
+                if (fillDirection === 'row') { btn.textContent = '↕️ 方向: 行优先'; btn.classList.remove('active-direction'); } else { btn.textContent = '↔️ 方向: 列优先'; btn.classList.add('active-direction'); }
+            }
+        }
+
+        // ============================================================
+        // 拍照模块
+        // ============================================================
+        function openCameraModal() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) {
+                showToast('👆 请先点击选中一个单元格作为起始位置');
+                return;
+            }
+            // 如果扫码开着，先关掉
+            if (document.getElementById('scanModal').classList.contains('active')) closeScanModal();
+            photoCount = 0;
+            document.getElementById('cameraCount').textContent = '已拍: 0 张';
+            document.getElementById('cameraModal').classList.add('active');
+            document.getElementById('captureBtn').disabled = true;
+            startCamera();
+        }
+
+        function closeCameraModal() {
+            stopCamera();
+            document.getElementById('cameraModal').classList.remove('active');
+            renderEditTable();
+        }
+
+        async function startCamera() {
+            try {
+                const constraints = {
+                    video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                };
+                cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+                const video = document.getElementById('cameraVideo');
+                video.srcObject = cameraStream;
+                await new Promise((resolve) => {
+                    video.onloadedmetadata = resolve;
+                });
+                await video.play();
+                document.getElementById('captureBtn').disabled = false;
+                document.getElementById('switchCameraBtn').style.display = 'block';
+                showToast('摄像头已就绪，点击按钮拍照', 1500);
+            } catch (err) {
+                console.error('启动摄像头失败:', err);
+                showToast('无法访问摄像头: ' + err.message);
+                closeCameraModal();
+            }
+        }
+
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(t => t.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('cameraVideo');
+            if (video) video.srcObject = null;
+            document.getElementById('captureBtn').disabled = true;
+        }
+
+        async function capturePhotoFromCamera() {
+            if (!cameraStream) {
+                showToast('摄像头未就绪');
+                return;
+            }
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            try {
+                const compressedDataUrl = await compressCanvas(canvas);
+                if (selectedCell.row < 0 || selectedCell.col < 0) {
+                    showToast('请先点击一个单元格作为起始位置');
+                    return;
+                }
+                const nextCell = getNextEmptyCell(selectedCell.row, selectedCell.col, fillDirection);
+                selectedCell = { row: nextCell.row, col: nextCell.col };
+                setCellData(nextCell.row, nextCell.col, {
+                    type: 'image',
+                    value: '',
+                    imageData: compressedDataUrl
+                });
+                photoCount++;
+                document.getElementById('cameraCount').textContent = `已拍: ${photoCount} 张`;
+                await saveCurrentTableNow();
+                showToast(`📷 已拍 ${photoCount} 张`, 800);
+            } catch (err) {
+                console.error(err);
+                showToast('拍照处理失败');
+            }
+        }
+
+        async function switchCamera() {
+            if (!cameraStream) return;
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            stopCamera();
+            await startCamera();
+            showToast(`已切换至${facingMode==='environment'?'后置':'前置'}摄像头`);
+        }
+
+        // ============================================================
+        // 【新增】扫码模块
+        // ============================================================
+        function openScanModal() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) {
+                showToast('👆 请先点击选中一个单元格作为起始位置');
+                return;
+            }
+            if (!currentTableData) return;
+            // 若拍照开着先关掉
+            if (document.getElementById('cameraModal').classList.contains('active')) closeCameraModal();
+
+            scannedCount = 0;
+            lastCode = '';
+            lastCodeTime = 0;
+            document.getElementById('scanCount').textContent = '已扫: 0 个';
+            document.getElementById('scanTip').textContent = '将商品条码 / 二维码对准取景框';
+            document.getElementById('scanModal').classList.add('active');
+            startScan();
+        }
+
+        function closeScanModal() {
+            scanActive = false;
+            clearTimeout(scanTimer);
+            stopScanStream();
+            document.getElementById('scanModal').classList.remove('active');
+            renderEditTable();
+            saveCurrentTableNow();
+            if (scannedCount > 0) showToast(`✅ 共扫描 ${scannedCount} 个条码`);
+        }
+
+        function stopScanStream() {
+            scanActive = false;
+            clearTimeout(scanTimer);
+            if (scanStream) {
+                scanStream.getTracks().forEach(t => t.stop());
+                scanStream = null;
+            }
+            const video = document.getElementById('scanVideo');
+            if (video) video.srcObject = null;
+        }
+
+        async function startScan() {
+            stopScanStream();
+            scanDetector = null;
+
+            try {
+                scanStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                });
+                const video = document.getElementById('scanVideo');
+                video.srcObject = scanStream;
+                await new Promise(r => { video.onloadedmetadata = r; });
+                await video.play();
+            } catch (err) {
+                console.error('扫码摄像头启动失败:', err);
+                document.getElementById('scanTip').textContent = '无法打开摄像头，请点击下方"手动输入"';
+                return;
+            }
+
+            // 检测浏览器是否支持 BarcodeDetector
+            if (!('BarcodeDetector' in window)) {
+                document.getElementById('scanTip').textContent = '当前浏览器不支持自动扫码，请点击下方"手动输入"';
+                return;
+            }
+
+            try {
+                let formats = undefined;
+                try {
+                    const supported = await BarcodeDetector.getSupportedFormats();
+                    const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix'];
+                    const usable = wanted.filter(f => supported.includes(f));
+                    if (usable.length > 0) formats = usable;
+                } catch (e) { /* 忽略格式检测失败，使用默认 */ }
+
+                scanDetector = formats ? new BarcodeDetector({ formats }) : new BarcodeDetector();
+                scanActive = true;
+                scanLoop();
+                document.getElementById('scanTip').textContent = '将商品条码 / 二维码对准取景框（可连续扫描）';
+            } catch (e) {
+                console.error('扫码引擎初始化失败:', e);
+                scanDetector = null;
+                document.getElementById('scanTip').textContent = '扫码引擎初始化失败，请点击下方"手动输入"';
+            }
+        }
+
+        function scanLoop() {
+            if (!scanActive || !scanDetector) return;
+            const video = document.getElementById('scanVideo');
+            if (!video) { scanActive = false; return; }
+
+            scanDetector.detect(video).then(codes => {
+                if (codes && codes.length > 0) {
+                    const raw = codes[0].rawValue;
+                    if (raw) onCodeScanned(raw);
+                }
+            }).catch(() => {
+                /* 检测异常忽略，继续循环 */
+            }).finally(() => {
+                if (scanActive) scanTimer = setTimeout(scanLoop, 180);
+            });
+        }
+
+        function onCodeScanned(code) {
+            const now = Date.now();
+            if (!code) return;
+            // 同一码 1.8 秒内只记录一次，避免重复
+            if (code === lastCode && now - lastCodeTime < 1800) return;
+            lastCode = code;
+            lastCodeTime = now;
+
+            if (!currentTableData) return;
+            if (selectedCell.row < 0 || selectedCell.col < 0) return;
+
+            // 找到下一个空单元格
+            const target = getNextEmptyCell(selectedCell.row, selectedCell.col, fillDirection);
+            const key = getCellKey(target.row, target.col);
+
+            // 直接写入数据，不重建表格（扫码界面遮挡，关闭时统一渲染）
+            currentTableData.cells[key] = { type: 'text', value: String(code), imageData: null };
+            currentTableData.updatedAt = Date.now();
+            selectedCell = { row: target.row, col: target.col };
+            scheduleAutoSave();
+
+            scannedCount++;
+            document.getElementById('scanCount').textContent = `已扫: ${scannedCount} 个`;
+
+            // 震动反馈（若支持）
+            if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+
+            showToast(`✅ ${code}`, 700);
+        }
+
+        function manualBarcodeEntry() {
+            const code = prompt('请输入商品条码 / 编号：');
+            if (code && code.trim() !== '') {
+                onCodeScanned(code.trim());
+            }
+        }
+
+        async function switchScanCamera() {
+            if (!scanStream) return;
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            await startScan();
+            showToast(`已切换至${facingMode==='environment'?'后置':'前置'}摄像头`, 1200);
+        }
+
+        // ============================================================
+        // 相册导入
+        // ============================================================
+        function importFromAlbum() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) {
+                showToast('👆 请先点击选中一个单元格作为起始位置');
+                return;
+            }
+            document.getElementById('albumInput').value = '';
+            document.getElementById('albumInput').click();
+        }
+
+        async function handleAlbumImport(event) {
+            const files = Array.from(event.target.files);
+            if (!files || files.length === 0) return;
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+            if (imageFiles.length === 0) { showToast('❌ 请选择图片文件'); return; }
+            showLoading(`正在导入 ${imageFiles.length} 张图片...`);
+            let addedCount = 0, currentRow = selectedCell.row, currentCol = selectedCell.col;
+            for (let i = 0; i < imageFiles.length; i++) {
+                try {
+                    const compressed = await compressImage(imageFiles[i]);
+                    const nextCell = getNextEmptyCell(currentRow, currentCol, fillDirection);
+                    currentTableData.cells[getCellKey(nextCell.row, nextCell.col)] = { type: 'image', value: '', imageData: compressed };
+                    currentTableData.updatedAt = Date.now();
+                    currentRow = nextCell.row;
+                    currentCol = nextCell.col;
+                    addedCount++;
+                    document.getElementById('loadingText').textContent = `正在导入 ${i + 1}/${imageFiles.length} 张图片...`;
+                } catch (err) {
+                    console.error('第' + (i + 1) + '张图片处理失败:', err);
+                }
+            }
+            if (addedCount > 0) {
+                selectedCell = { row: currentRow, col: currentCol };
+                renderEditTable();
+                await saveCurrentTableNow();
+                hideLoading();
+                showToast(`✅ 已导入 ${addedCount} 张图片`);
+            } else {
+                hideLoading();
+                showToast('❌ 没有成功导入图片');
+            }
+        }
+
+        // ============================================================
+        // 其他功能（编辑、删除、信息、自动保存等）
+        // ============================================================
+        function editSelectedCell() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) { showToast('👆 请先点击选中一个单元格'); return; }
+            const container = document.getElementById('tableContainer');
+            const cellEl = container ? container.querySelector(`.cell-content.editable[data-row="${selectedCell.row}"][data-col="${selectedCell.col}"]`) : null;
+            if (cellEl) {
+                cellEl.focus();
+                const range = document.createRange();
+                range.selectNodeContents(cellEl);
+                range.collapse(false);
+                const sel = window.getSelection();
+                if (sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+                showToast('⌨️ 直接输入即可，回车跳到下一格', 1500);
+            } else {
+                showToast('ℹ️ 该单元格为图片，无法直接输入文本');
+            }
+        }
+
+        function saveCellText() {
+            const text = document.getElementById('editTextInput').value;
+            if (selectedCell.row < 0 || selectedCell.col < 0) return;
+            if (text.trim() === '') { setCellData(selectedCell.row, selectedCell.col, null); showToast('🗑️ 已清空单元格'); } else { setCellData(selectedCell.row, selectedCell.col, { type: 'text', value: text, imageData: null }); showToast('✅ 文本已保存'); }
+            closeModal('editTextModal');
+            saveCurrentTableNow();
+        }
+
+        function clearSelectedCell() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) { showToast('👆 请先点击选中一个单元格'); return; }
+            if (!getSelectedCellData()) { showToast('ℹ️ 该单元格已经是空的'); return; }
+            setCellData(selectedCell.row, selectedCell.col, null);
+            showToast('🗑️ 已删除内容');
+            saveCurrentTableNow();
+        }
+
+        function showCellInfo() {
+            if (selectedCell.row < 0 || selectedCell.col < 0) { showToast('👆 请先点击选中一个单元格'); return; }
+            const cellData = getSelectedCellData();
+            const label = `单元格 (${selectedCell.row + 1}, ${selectedCell.col + 1})`;
+            if (cellData) {
+                const type = cellData.type === 'image' ? '图片' : '文本';
+                const detail = cellData.type === 'text' ? `内容: ${cellData.value}` : '包含图片';
+                showToast(`${label} - ${type}\n${detail}`, 3000);
+            } else { showToast(`${label} - 空单元格`, 1500); }
+        }
+
+        function scheduleAutoSave() {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => saveCurrentTableNow(), AUTO_SAVE_DEBOUNCE);
+        }
+
+        async function saveCurrentTableNow() {
+            if (!currentTableData || !currentTableId) return;
+            try { currentTableData.updatedAt = Date.now(); await saveTableToDB(currentTableData); } catch (err) { console.error(err); showToast('❌ 保存失败，请检查存储空间'); }
+        }
+
+        // ============================================================
+        // 图片全屏预览（单击打开 / 单击关闭）
+        // ============================================================
+        function showImagePreview(imageData) {
+            const overlay = document.getElementById('imagePreviewOverlay');
+            const img = document.getElementById('imagePreviewImg');
+            img.src = imageData;
+            overlay.classList.add('active');
+        }
+
+        function hideImagePreview() {
+            const overlay = document.getElementById('imagePreviewOverlay');
+            overlay.classList.remove('active');
+            document.getElementById('imagePreviewImg').src = '';
+        }
+
+        // ============================================================
+        // 导出功能
+        // ============================================================
+        function base64ToArrayBuffer(base64) {
+            const base64Data = base64.split(',')[1] || base64;
+            const binaryString = atob(base64Data);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+            return bytes.buffer;
+        }
+
+        function sanitizeSheetName(name) {
+            let clean = name.replace(/[\\\/\?\*\[\]:]/g, '_');
+            clean = clean.replace(/\s+/g, ' ').trim();
+            if (clean.length === 0) clean = 'Sheet';
+            if (clean.length > 31) clean = clean.substring(0, 31);
+            return clean;
+        }
+
+        async function exportTablesToXlsx(tables, fileName) {
+            if (!tables || tables.length === 0) { showToast('❌ 没有可导出的表格'); return; }
+            showLoading('正在生成Excel文件（含图片）...');
+            try {
+                const workbook = new ExcelJS.Workbook();
+                const usedNames = {};
+                for (const table of tables) {
+                    const sheetName = sanitizeSheetName(table.name || 'Sheet');
+                    let uniqueName = sheetName, counter = 1;
+                    while (usedNames[uniqueName]) { uniqueName = `${sheetName}_${counter}`; counter++; }
+                    usedNames[uniqueName] = true;
+                    const worksheet = workbook.addWorksheet(uniqueName);
+                    worksheet.getColumn(1).width = 6;
+                    for (let c = 0; c < table.cols; c++) worksheet.getColumn(c + 2).width = 20;
+                    const headerRow = worksheet.addRow(['']);
+                    for (let c = 0; c < table.cols; c++) {
+                        const colLetter = String.fromCharCode(65 + (c % 26));
+                        const colNum = Math.floor(c / 26);
+                        const label = colNum > 0 ? String.fromCharCode(64 + colNum) + colLetter : colLetter;
+                        headerRow.getCell(c + 2).value = label;
+                        headerRow.getCell(c + 2).font = { bold: true };
+                        headerRow.getCell(c + 2).alignment = { horizontal: 'center', vertical: 'middle' };
+                    }
+                    headerRow.getCell(1).value = '#';
+                    headerRow.getCell(1).font = { bold: true };
+                    for (let r = 0; r < table.rows; r++) {
+                        const row = worksheet.addRow(['']);
+                        row.getCell(1).value = r + 1;
+                        row.getCell(1).font = { bold: true };
+                        row.getCell(1).alignment = { horizontal: 'center' };
+                        for (let c = 0; c < table.cols; c++) {
+                            const key = `${r}-${c}`;
+                            const cellData = table.cells[key];
+                            const excelCell = row.getCell(c + 2);
+                            if (cellData && cellData.type === 'text') {
+                                excelCell.value = cellData.value;
+                                excelCell.alignment = { vertical: 'middle', wrapText: true };
+                            } else if (cellData && cellData.type === 'image' && cellData.imageData) {
+                                try {
+                                    const imageBuffer = base64ToArrayBuffer(cellData.imageData);
+                                    const imageId = workbook.addImage({ buffer: imageBuffer, extension: 'jpeg' });
+                                    worksheet.addImage(imageId, { tl: { col: c + 1.1, row: r + 1.1 }, ext: { width: 80, height: 80 } });
+                                    excelCell.value = '';
+                                } catch (imgErr) { console.warn('图片添加失败:', imgErr); excelCell.value = '[图片错误]'; }
+                            } else { excelCell.value = ''; }
+                            excelCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+                            excelCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                        }
+                        worksheet.getRow(r + 2).height = 85;
+                    }
+                }
+                const buffer = await workbook.xlsx.writeBuffer();
+                const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName || `表格导出_${new Date().toISOString().slice(0,19).replace(/[:-]/g,'')}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                hideLoading();
+                showToast('✅ 导出成功！图片已嵌入');
+            } catch (err) { hideLoading(); console.error(err); showToast('❌ 导出失败: ' + err.message); }
+        }
+
+        async function exportCurrentTable() {
+            if (!currentTableData) return;
+            await saveCurrentTableNow();
+            await exportTablesToXlsx([currentTableData], `${currentTableData.name}_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        async function exportSelectedTables() {
+            if (selectedTablesForExport.size === 0) { showToast('👆 请先勾选要导出的表格'); return; }
+            try {
+                const tables = [];
+                for (const id of selectedTablesForExport) { const table = await getTableById(id); if (table) tables.push(table); }
+                await exportTablesToXlsx(tables, `选中表格_${new Date().toISOString().slice(0,10)}.xlsx`);
+            } catch (err) { console.error(err); showToast('❌ 导出失败'); }
+        }
+
+        async function exportAllTables() {
+            try {
+                const tables = await getAllTables();
+                if (tables.length === 0) { showToast('ℹ️ 没有可导出的表格'); return; }
+                await exportTablesToXlsx(tables, `全部表格_${new Date().toISOString().slice(0,10)}.xlsx`);
+            } catch (err) { console.error(err); showToast('❌ 导出失败'); }
+        }
+
+        // ============================================================
+        // 备份与恢复
+        // ============================================================
+        async function exportBackup() {
+            try {
+                const tables = await getAllTables();
+                if (tables.length === 0) { showToast('ℹ️ 没有可备份的数据'); return; }
+                showLoading('正在生成备份...');
+                const backupData = { version: 1, exportedAt: new Date().toISOString(), tables };
+                const jsonStr = JSON.stringify(backupData);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `表格备份_${new Date().toISOString().slice(0,19).replace(/[:-]/g,'')}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                hideLoading();
+                showToast('✅ 备份已导出');
+            } catch (err) { hideLoading(); console.error(err); showToast('❌ 备份失败'); }
+        }
+
+        function importBackup() { document.getElementById('backupInput').value = ''; document.getElementById('backupInput').click(); }
+
+        async function handleBackupImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            showLoading('正在恢复备份...');
+            try {
+                const text = await file.text();
+                const backupData = JSON.parse(text);
+                if (!backupData.tables || !Array.isArray(backupData.tables)) throw new Error('备份文件格式无效');
+                const tables = backupData.tables;
+                if (tables.length === 0) { hideLoading(); showToast('ℹ️ 备份文件为空'); return; }
+                const existingTables = await getAllTables();
+                const shouldMerge = existingTables.length > 0 && confirm(
+                    `检测到已有 ${existingTables.length} 个表格。\n\n点击"确定"合并导入（保留现有数据），\n点击"取消"覆盖导入（删除现有数据）。`
+                );
+                if (!shouldMerge && existingTables.length > 0) {
+                    for (const table of existingTables) await deleteTableFromDB(table.id);
+                }
+                let importedCount = 0;
+                for (const table of tables) {
+                    let newId = table.id || generateId();
+                    const existingIds = new Set((await getAllTables()).map(t => t.id));
+                    while (existingIds.has(newId)) newId = generateId();
+                    const tableToSave = { ...table, id: newId, updatedAt: table.updatedAt || Date.now(), createdAt: table.createdAt || Date.now(), cells: table.cells || {} };
+                    await saveTableToDB(tableToSave);
+                    importedCount++;
+                }
+                selectedTablesForExport.clear();
+                hideLoading();
+                showToast(`✅ 成功恢复 ${importedCount} 个表格`);
+                renderTableList();
+            } catch (err) { hideLoading(); console.error(err); showToast('❌ 恢复失败: ' + err.message); }
+        }
+
+        // ============================================================
+        // 初始化
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await initDB();
+                loadSettings();
+                bindSliderEvents();
+                isInitialized = true;
+                await renderTableList();
+                updateDirectionButton();
+            } catch (err) { console.error('初始化失败:', err); showToast('❌ 系统初始化失败'); }
+
+            // 文件选择
+            document.getElementById('albumInput').addEventListener('change', handleAlbumImport);
+            document.getElementById('backupInput').addEventListener('change', handleBackupImport);
+
+            // 拍照
+            document.getElementById('captureBtn').addEventListener('click', capturePhotoFromCamera);
+            document.getElementById('closeCameraBtn').addEventListener('click', closeCameraModal);
+            document.getElementById('switchCameraBtn').addEventListener('click', switchCamera);
+
+            // 扫码
+            document.getElementById('closeScanBtn').addEventListener('click', closeScanModal);
+            document.getElementById('scanSwitchBtn').addEventListener('click', switchScanCamera);
+            document.getElementById('manualScanBtn').addEventListener('click', manualBarcodeEntry);
+
+            // 图片全屏预览：单击任意位置关闭
+            document.getElementById('imagePreviewOverlay').addEventListener('click', hideImagePreview);
+
+            // 单元格内直接输入 + 跳转 + 粘贴 + 失焦自适应
+            const tableContainer = document.getElementById('tableContainer');
+            if (tableContainer) {
+                tableContainer.addEventListener('input', handleCellInput);
+                tableContainer.addEventListener('paste', handleCellPaste);
+                tableContainer.addEventListener('keydown', handleCellKeydown);
+                tableContainer.addEventListener('beforeinput', handleCellBeforeInput);
+                tableContainer.addEventListener('focusout', handleCellFocusOut);
+            }
+
+            // 窗口尺寸变化 → 重新自适应字号
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (currentView === 'edit') fitAllCells();
+                }, 200);
+            });
+
+            // 横竖屏切换 → 重新自适应
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => { if (currentView === 'edit') fitAllCells(); }, 350);
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden' && currentTableData) saveCurrentTableNow();
+            });
+            window.addEventListener('beforeunload', () => { if (currentTableData) saveCurrentTableNow(); });
+
+            document.addEventListener('keydown', (e) => {
+                if (currentView !== 'edit') return;
+                if (e.key === 'Escape') {
+                    closeModal('editTextModal');
+                    closeModal('createModal');
+                    closeModal('settingsModal');
+                    if (document.getElementById('imagePreviewOverlay').classList.contains('active')) { hideImagePreview(); return; }
+                    if (document.getElementById('cameraModal').classList.contains('active')) closeCameraModal();
+                    if (document.getElementById('scanModal').classList.contains('active')) closeScanModal();
+                }
+                if (e.key === 'Enter' && document.getElementById('editTextModal').classList.contains('active')) saveCellText();
+            });
+        });
+
+        // 暴露全局函数
+        window.switchView = switchView;
+        window.goBackToList = goBackToList;
+        window.showCreateModal = showCreateModal;
+        window.createNewTable = createNewTable;
+        window.deleteTable = deleteTable;
+        window.duplicateTable = duplicateTable;
+        window.openTable = openTable;
+        window.handleCellClick = handleCellClick;
+        window.handleTableCardClick = handleTableCardClick;
+        window.toggleSelectTable = toggleSelectTable;
+        window.openCameraModal = openCameraModal;
+        window.importFromAlbum = importFromAlbum;
+        window.openScanModal = openScanModal;
+        window.editSelectedCell = editSelectedCell;
+        window.saveCellText = saveCellText;
+        window.clearSelectedCell = clearSelectedCell;
+        window.addRow = addRow;
+        window.exportCurrentTable = exportCurrentTable;
+        window.exportSelectedTables = exportSelectedTables;
+        window.exportAllTables = exportAllTables;
+        window.exportBackup = exportBackup;
+        window.importBackup = importBackup;
+        window.showCellInfo = showCellInfo;
+        window.closeModal = closeModal;
+        window.openModal = openModal;
+        window.showImagePreview = showImagePreview;
+        window.toggleFillDirection = toggleFillDirection;
+        window.openSettingsModal = openSettingsModal;
+        window.saveSettings = saveSettings;
+
+        console.log('📊 拍照表格系统已加载（扫码录入 + 自动右跳 + 图片全屏）');
+        console.log('💡 点击单元格直接输入，回车/Tab/手机"下一格"键自动跳到右侧单元格');
+        console.log('💡 单击图片单元格进入全屏，再次单击任意位置退出');
+        console.log('💡 点击"🔍 扫码"打开摄像头连续扫描条码，自动填充到下一个单元格');
+    </script>
+</body>
+</html>
